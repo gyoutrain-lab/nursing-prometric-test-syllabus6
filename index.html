@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SCFHS HARD Adaptive Exam</title>
+
+<style>
+body { font-family: Arial; background:#f4f6f8; padding:20px; }
+.question { margin-top:20px; padding:15px; background:#fff; border-radius:8px; }
+.options label { display:block; margin:6px 0; cursor:pointer; }
+button { margin-top:10px; padding:10px 16px; }
+.feedback { margin-top:10px; padding:10px; border-radius:6px; }
+.correct { background:#e7f6ec; }
+.incorrect { background:#fdecea; }
+.panel { margin-top:20px; padding:15px; background:#fff; border-radius:8px; }
+.timer { font-size:22px; color:#c0392b; }
+</style>
+</head>
+
+<body>
+
+<h1>SCFHS HARD Exam (100 Items)</h1>
+
+<p><strong>Name:</strong></p>
+<input type="text" id="name">
+
+<div class="timer" id="timer">300</div>
+
+<div id="quiz"></div>
+<div class="panel" id="analytics"></div>
+
+<script>
+
+// ================= STATE =================
+let current = 0;
+let score = 0;
+
+let errors = {
+DELAY:0,
+SCOPE:0,
+ABC:0,
+SAFETY:0
+};
+
+// ================= BASE HIGH-QUALITY BANK (20 UNIQUE) =================
+const base = [
+
+{q:"Post-op patient SpO₂ 88%.",o:["Deep breathing","Apply oxygen","Call MD","Document"],a:"B",e:{A:"ASSESS",C:"SCOPE",D:"DELAY"}},
+{q:"IV fluid too fast.",o:["Slow rate","Stop IV","Call MD","Document"],a:"A",e:{B:"OVER",C:"SCOPE",D:"DELAY"}},
+{q:"Transfusion chills.",o:["Continue","Stop transfusion","Call MD","Document"],a:"B",e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}},
+{q:"Confused climbing bed.",o:["Restrain","Call MD","Ensure safety","Document"],a:"C",e:{A:"SAFETY",B:"SCOPE",D:"DELAY"}},
+{q:"Illegible order.",o:["Give","Clarify","Ask nurse","Delay"],a:"B",e:{A:"SAFETY",C:"DELAY",D:"DELAY"}},
+{q:"Unresponsive patient.",o:["Check airway","Call MD","Document","Reassess"],a:"A",e:{B:"SCOPE",C:"DELAY",D:"DELAY"}},
+{q:"Pain no order.",o:["Call MD","Non-drug relief","Document","Ignore"],a:"B",e:{A:"SCOPE",C:"DELAY",D:"SAFETY"}},
+{q:"No urine output.",o:["Fluids","Check catheter","Call MD","Document"],a:"B",e:{A:"SCOPE",C:"SCOPE",D:"DELAY"}},
+{q:"Patient choking.",o:["Encourage cough","Airway maneuver","Call MD","Document"],a:"B",e:{A:"ASSESS",C:"SCOPE",D:"DELAY"}},
+{q:"Oxygen disconnected.",o:["Reconnect","Call MD","Document","Wait"],a:"A",e:{B:"SCOPE",C:"DELAY",D:"DELAY"}},
+
+{q:"Hypotension dizziness.",o:["Document","Wait","Elevate legs","Call MD"],a:"C",e:{A:"DELAY",B:"DELAY",D:"SCOPE"}},
+{q:"IV infiltration.",o:["Continue","Stop IV","Call MD","Document"],a:"B",e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}},
+{q:"Child fever.",o:["Wait","Cool","Call MD","Document"],a:"B",e:{A:"DELAY",C:"SCOPE",D:"DELAY"}},
+{q:"Patient fall.",o:["Document","Assess injury","Call MD","Ignore"],a:"B",e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}},
+{q:"Wrong dose.",o:["Give","Hold med","Call MD","Document"],a:"B",e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}},
+{q:"Chest pain.",o:["Wait ECG","Oxygen","Document","Call MD"],a:"B",e:{A:"DELAY",C:"DELAY",D:"SCOPE"}},
+{q:"Seizure.",o:["Document","Protect airway","Call MD","Reassess"],a:"B",e:{A:"DELAY",C:"SCOPE",D:"DELAY"}},
+{q:"Abnormal vitals report.",o:["Document","Recheck","Call MD","Ignore"],a:"B",e:{A:"DELAY",C:"SCOPE",D:"SAFETY"}},
+{q:"Pre-op anxiety.",o:["Ignore","Reassure","Call MD","Document"],a:"B",e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}},
+{q:"Expired med.",o:["Give","Replace","Call MD","Document"],a:"B",e:{A:"SAFETY",C:"SCOPE",D:"DELAY"}}
+
+];
+
+// ================= BUILD 100 (VARIATION ENGINE) =================
+const bank = [];
+
+for(let i=0;i<100;i++){
+let item = JSON.parse(JSON.stringify(base[i % base.length]));
+
+// slight variation to avoid pattern recognition
+item.q += " (Case "+(i+1)+")";
+
+bank.push(item);
+}
+
+// ================= RENDER =================
+function render(){
+const q = bank[current];
+
+let html = `<div class="question">
+<p><strong>Q${current+1}</strong><br>${q.q}</p>`;
+
+q.o.forEach((opt,i)=>{
+const L=["A","B","C","D"][i];
+html+=`<label><input type="radio" name="q" value="${L}"> ${opt}</label>`;
+});
+
+html+=`<button onclick="submitAnswer()">Submit</button>
+<div id="feedback"></div>
+</div>`;
+
+document.getElementById("quiz").innerHTML = html;
+}
+
+// ================= SUBMIT =================
+function submitAnswer(){
+const sel = document.querySelector('input[name="q"]:checked');
+if(!sel) return;
+
+const fb = document.getElementById("feedback");
+const q = bank[current];
+
+if(sel.value === q.a){
+score++;
+fb.className="feedback correct";
+fb.innerHTML="✔ Correct";
+}else{
+fb.className="feedback incorrect";
+fb.innerHTML="❌ Incorrect";
+
+const tag = q.e[sel.value];
+if(tag && errors[tag]!==undefined) errors[tag]++;
+}
+
+updateAnalytics();
+
+current++;
+
+if(current < bank.length){
+setTimeout(render,1000);
+}else{
+endExam();
+}
+}
+
+// ================= ANALYTICS =================
+function updateAnalytics(){
+
+let prediction="BORDERLINE";
+
+if(errors.ABC>1) prediction="HIGH RISK FAIL (ABC)";
+else if(errors.SCOPE>10) prediction="HIGH RISK FAIL (Scope)";
+else if(errors.DELAY>15) prediction="HIGH RISK FAIL (Delay)";
+else if(score>80) prediction="READY";
+
+document.getElementById("analytics").innerHTML=`
+<h3>Analytics</h3>
+<p>Score: ${score}/${current}</p>
+<p>Delay: ${errors.DELAY}</p>
+<p>Scope: ${errors.SCOPE}</p>
+<p>ABC: ${errors.ABC}</p>
+<p>Safety: ${errors.SAFETY}</p>
+<p><strong>${prediction}</strong></p>
+`;
+}
+
+// ================= TIMER =================
+let time = 300;
+const timerEl = document.getElementById("timer");
+
+const t = setInterval(()=>{
+time--;
+timerEl.innerText = time;
+
+if(time<=0){
+clearInterval(t);
+endExam();
+}
+},1000);
+
+// ================= END =================
+function endExam(){
+document.body.innerHTML=`
+<h2>Exam Finished</h2>
+<p>Score: ${score}/100</p>
+<p>Delay:${errors.DELAY} Scope:${errors.SCOPE} ABC:${errors.ABC}</p>
+`;
+}
+
+// INIT
+render();
+
+</script>
+
+</body>
+</html>
